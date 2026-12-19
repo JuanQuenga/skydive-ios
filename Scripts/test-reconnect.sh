@@ -49,16 +49,43 @@ struct Frame {
     var devices = [DeviceSummary(id:.init(rawValue:"one"))]
     var opened:String?
     var fail = false
+    var frameOrientation = Frame.Metadata.Orientation.portrait
     var stops = 0
     func stop() async { stops += 1; discoveryActive = false; hasSession = false; latestFrame = nil }
     func prepare() async { initialized = true }
     func startDiscovery() { discoveryActive = true }
     func connect(to device:DeviceSummary) {
         opened = device.id.rawValue
-        if !fail { hasSession = true; latestFrame = Frame() }
+        if !fail {
+            hasSession = true
+            latestFrame = Frame(metadata: .init(orientation: frameOrientation))
+        }
     }
 }
 @main struct Test {
+    @MainActor static func checkOrientationTimeout(refreshFrames: Bool) async throws {
+        let model = ProbeModel()
+        model.frameOrientation = .landscape
+        let refresh = Task { @MainActor in
+            guard refreshFrames else { return }
+            while !Task.isCancelled {
+                if model.hasSession { model.latestFrame?.metadata.receivedAt = Date() }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        defer { refresh.cancel() }
+
+        do {
+            try await model.restorePhone()
+            fatalError("Non-portrait frames must not start a session")
+        } catch GlideReconnectError.portrait {
+            precondition(refreshFrames, "A stale frame must not trigger the orientation prompt")
+        } catch GlideReconnectError.unavailable {
+            precondition(!refreshFrames, "Fresh landscape frames must still trigger the orientation prompt")
+        }
+        precondition(model.stops == 1)
+    }
+
     @MainActor static func main() async throws {
         let model = ProbeModel()
         try await model.restorePhone()
@@ -101,7 +128,10 @@ struct Frame {
         await idle.stop()
         try await idle.restorePhone()
         precondition(idle.readyToStream && idle.opened == "one")
-        print("Reconnect, cancellation and repeated screenshot sessions passed")
+        async let stale: Void = checkOrientationTimeout(refreshFrames: false)
+        async let fresh: Void = checkOrientationTimeout(refreshFrames: true)
+        _ = try await (stale, fresh)
+        print("Reconnect, cancellation, repeated screenshot sessions and frame freshness passed")
     }
 }
 SWIFT

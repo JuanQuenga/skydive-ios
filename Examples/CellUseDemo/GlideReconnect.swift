@@ -9,7 +9,11 @@ enum GlideReconnectError: Error {
 
 @MainActor extension ProbeModel {
     var readyToStream: Bool {
-        guard phoneReady, let frame = latestFrame else { return false }
+        phoneReady && hasFreshFrame
+    }
+
+    private var hasFreshFrame: Bool {
+        guard let frame = latestFrame else { return false }
         return (0...1.5).contains(-frame.metadata.receivedAt.timeIntervalSinceNow)
     }
 
@@ -76,7 +80,7 @@ enum GlideReconnectError: Error {
             if requested && readyToStream { continue }
             try await Task.sleep(for:.milliseconds(40))
         }
-        if hasSession, let frame = latestFrame, frame.metadata.orientation != .portrait {
+        if hasSession, let frame = latestFrame, hasFreshFrame, frame.metadata.orientation != .portrait {
             throw GlideReconnectError.portrait
         }
         throw GlideReconnectError.unavailable

@@ -43,7 +43,7 @@ struct Frame {
     var phoneReady:Bool { hasSession && latestFrame?.metadata.orientation == .portrait }
     var routeAvailable = true
     var checks = 0
-    var hasExternalRoute: Bool { checks += 1; return routeAvailable }
+    func startWireGuard() -> Bool { checks += 1; return routeAvailable }
     var devices = [DeviceSummary(id:.init(rawValue:"one"))]
     var opened:String?
     var fail = false

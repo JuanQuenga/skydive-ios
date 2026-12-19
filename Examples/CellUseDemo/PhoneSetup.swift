@@ -143,7 +143,8 @@ struct PhoneSetup: View {
         case .welcome, .starting:
             VStack(spacing:18) {
                 item("network","Local network","Tap Allow so Skydive can find this iPhone.")
-                item("shield","LocalDevVPN","Start LocalDevVPN before continuing. Use Device IP 10.7.0.1 and Tunnel IP 10.7.1.1. Disconnect in LocalDevVPN after use.")
+                item("shield","WireGuard","Import the profile once. Turn on SkyDive in WireGuard, then return here. Switch it off after use.")
+                if stage == .welcome { WireGuardExport() }
             }.card()
         case .pair, .pairing:
             if let code = model.pairingCode, stage == .pairing {
@@ -222,8 +223,8 @@ struct PhoneSetup: View {
         work = Task {
             if model.hasSession || model.agentRun != nil || model.initialized { await model.stop() }
             guard !Task.isCancelled else { return }
-            guard model.hasExternalRoute else {
-                fail("Start LocalDevVPN with Device IP 10.7.0.1 and Tunnel IP 10.7.1.1, then retry.")
+            guard model.startWireGuard() else {
+                fail("Enable the exported SkyDive tunnel in WireGuard. Close any other local relay using port 51820 and retry.")
                 return
             }
             guard !Task.isCancelled else { return }

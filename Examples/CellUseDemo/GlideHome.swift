@@ -153,9 +153,11 @@ struct GlideHome: View {
                     }
                     .overlay(alignment:.topTrailing) {
                         Button { settings = true } label: {
-                            Image(systemName:"gearshape").font(.title3).padding(12)
+                            Image(systemName:"gearshape").font(.title3)
+                                .frame(width:44,height:44)
+                                .contentShape(Rectangle())
                         }.accessibilityLabel("Settings")
-                        .padding(.top,14).disabled(live.active || account.busy || reconnect != nil)
+                        .padding(.top,14).disabled(account.busy || reconnect != nil)
                     }
                 Spacer(minLength:compact ? 12 : 30)
                 let d = min(orbSize,geo.size.width*0.46,geo.size.height*(compact ? 0.15 : 0.25))
@@ -280,7 +282,7 @@ struct GlideHome: View {
             }.presentationDetents([.medium,.large])
         }
         .sheet(isPresented:$settings) {
-            SkydiveSettings(model:model,account:account,diagnostics:live.diagnostics)
+            SkydiveSettings(model:model,account:account,live:live)
                 .onDisappear { if !account.signedIn { problem = "" } }
         }
         .sheet(isPresented:$setup) {
@@ -334,7 +336,7 @@ struct GlideHome: View {
 private struct SkydiveSettings: View {
     let model: ProbeModel
     let account: GlideAccount
-    let diagnostics: GlideDiagnostics
+    let live: GlideLive
     @Environment(\.dismiss) private var dismiss
     @AppStorage("skydive.shareConsent.v2") private var consent = false
     @AppStorage("launch.disabled") private var launchDisabled = false
@@ -365,10 +367,15 @@ private struct SkydiveSettings: View {
     var body: some View {
         NavigationStack {
             Form {
+                if live.streaming {
+                    Section {
+                        Label("Sharing screen and microphone with OpenAI",systemImage:"dot.radiowaves.left.and.right")
+                    }
+                }
                 Section {
                     Button { destination = .phone } label: {
                         Label("Phone control",systemImage:"iphone")
-                    }
+                    }.disabled(live.active)
                     NavigationLink {
                         Form {
                             Section("Set up the Action Button") {
@@ -386,9 +393,13 @@ private struct SkydiveSettings: View {
                     }
                     NavigationLink { MicrophoneCheck() } label: {
                         Label("Test microphone",systemImage:"mic")
-                    }
+                    }.disabled(live.active)
                     Button { destination = .usage } label: {
                         Label("Usage & history",systemImage:"chart.bar")
+                    }
+                } footer: {
+                    if live.active {
+                        Text("Stop the session to use phone control, run device tests, or sign out.")
                     }
                 }
                 Section {
@@ -409,7 +420,7 @@ private struct SkydiveSettings: View {
                             Spacer()
                             if checkingPhone { ProgressView() }
                         }
-                    }
+                    }.disabled(live.active)
                     if !screenCheck.isEmpty {
                         Label(screenCheck,systemImage:"iphone").font(.subheadline)
                     }
@@ -426,6 +437,7 @@ private struct SkydiveSettings: View {
                     }
                     Section {
                         Button("Sign out",role:.destructive) { confirmSignOut = true }
+                            .disabled(live.active)
                     }
                 }
                 Section {
@@ -444,7 +456,7 @@ private struct SkydiveSettings: View {
             .sheet(item:$destination) { item in
                 switch item {
                 case .phone: NavigationStack { PhoneSetup(model:model) }
-                case .usage: RunDetails(diagnostics:diagnostics,account:account)
+                case .usage: RunDetails(diagnostics:live.diagnostics,account:account)
                 }
             }
             .confirmationDialog("Sign out of Skydive?",isPresented:$confirmSignOut,titleVisibility:.visible) {

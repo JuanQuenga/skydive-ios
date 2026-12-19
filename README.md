@@ -1,3 +1,6 @@
+> **Experimental LocalDevVPN build (based on 0.30.0 build 76)**
+> This branch replaces the embedded packet tunnel with a separate LocalDevVPN installation. The upstream embedded VPN setup and disconnect steps below apply only to main. Start LocalDevVPN with Device IP 10.7.0.1 and Tunnel IP 10.7.1.1 before pairing or reconnecting. Disconnect it separately after use. The route check detects a tunnel, but cannot identify its owner. Keep other VPNs off during testing. Developer Mode, device preparation, signing and account access are still required. Free signing and physical device operation are unverified. Test phone control locally before sharing any content.
+
 <div align="center">
   <img src="Docs/Brand/skydive.webp" width="100%" alt="Skydive for iOS — Control your iPhone by voice">
   <br><br>

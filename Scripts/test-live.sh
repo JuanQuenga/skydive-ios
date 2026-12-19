@@ -53,9 +53,7 @@ precondition(QuickLaunch.routineURL.absoluteString == "shortcuts://run-shortcut?
 print("App link routes, opt-in, foreground, retry and reply isolation passed")
 let answer = SessionNote.ink(ink)!
 precondition(answer.text == "Meet at 3." && answer.kind == .reply)
-precondition(answer.islandText == "Meet at 3.")
 precondition(!SessionNote(.done,"Done")!.needsAlert)
-precondition(SessionNote(.reply,"A longer answer")!.islandText == "A longer …")
 for (name,app) in [("spotify",QuickLaunch.spotify),("clock",.clock),("maps",.maps)] {
     let token = "[[skydive:\(name)]]"
     let cmd = ["type":"computer.text","text":token]

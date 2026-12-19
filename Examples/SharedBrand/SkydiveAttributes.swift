@@ -1,6 +1,9 @@
 import ActivityKit
+import Foundation
 
 struct SkydiveAttributes: ActivityAttributes {
+    static let replyURL = URL(string:"skydive://read-reply")!
+
     struct ContentState: Codable, Hashable {
         var phase: Phase = .ready
         var levels = [Int](repeating:0,count:5)

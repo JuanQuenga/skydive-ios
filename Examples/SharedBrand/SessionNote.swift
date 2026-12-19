@@ -36,12 +36,6 @@ struct SessionNote: Codable, Hashable, Sendable {
         return preview
     }
 
-    var islandText: String {
-        if kind == .progress { return "…" }
-        let line = preview.text
-        return line.count > 10 ? String(line.prefix(9)) + "…" : line
-    }
-
     var preview: SessionNote {
         let compact = text.split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
         return SessionNote(kind,Self.clip(compact,bytes:240)) ?? self

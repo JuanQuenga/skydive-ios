@@ -109,7 +109,7 @@ private enum GlassGeometry {
                     let here = pos(row,j)
                     let tangent = pos(row,j+1)-pos(row,j-1)
                     let slope = pos(min(row+1,profile.count-1),j)-pos(max(row-1,0),j)
-                    let normal = row == 0 ? SIMD3<Float>(0,0,1) : normalize(cross(slope,tangent)) * (raised ? -1 : 1)
+                    let normal = profile[row].x == 0 ? SIMD3<Float>(0,0,row == 0 ? 1 : -1) : normalize(cross(slope,tangent)) * (raised ? -1 : 1)
                     vertices.append(Vertex(position:SIMD4(here,raised ? 1 : 0),normal:SIMD4(normal,profile[row].x)))
                     if row > 0 {
                         let a = UInt32(offset+(row-1)*count+j)
@@ -124,7 +124,8 @@ private enum GlassGeometry {
             Point(0,0.238),Point(0.32,0.23),Point(0.62,0.206),Point(0.76,0.183),
             Point(0.83,0.164),Point(0.88,0.144),Point(0.92,0.122),Point(0.95,0.099),
             Point(0.974,0.073),Point(0.99,0.043),Point(0.998,0.018),Point(1,0),
-            Point(0.997,-0.053),Point(0.979,-0.098),Point(0.94,-0.132),Point(0.86,-0.154)
+            Point(0.997,-0.053),Point(0.979,-0.098),Point(0.94,-0.132),Point(0.86,-0.154),
+            Point(0.62,-0.19),Point(0.32,-0.21),Point(0,-0.22)
         ],raised:false)
         shell(pointer,pointerSegments,profile:[
             Point(0,0.307),Point(0.6,0.301),Point(0.89,0.292),Point(0.95,0.285),
@@ -166,12 +167,15 @@ final class SkydiveGlass {
         texture = try MTKTextureLoader(device:device).newTexture(cgImage:image,options:[.SRGB:false])
     }
 
-    func draw(_ encoder: MTLRenderCommandEncoder, time:Float, listening:Float) {
-        var settings = SIMD2(time,listening)
+    func draw(_ encoder: MTLRenderCommandEncoder, time:Float, listening:Float,
+              orientation:simd_quatf, offset:SIMD2<Float>) {
+        var settings = SIMD4(time,listening,offset.x,offset.y)
+        var rotation = simd_float3x3(orientation)
         encoder.setRenderPipelineState(pipeline)
         encoder.setDepthStencilState(depth)
         encoder.setVertexBuffer(mesh,offset:0,index:0)
-        encoder.setVertexBytes(&settings,length:8,index:1)
+        encoder.setVertexBytes(&settings,length:MemoryLayout.size(ofValue:settings),index:1)
+        encoder.setVertexBytes(&rotation,length:MemoryLayout.size(ofValue:rotation),index:2)
         encoder.setFragmentTexture(texture,index:0)
         encoder.setFragmentBytes(&settings,length:8,index:0)
         encoder.drawIndexedPrimitives(type:.triangle,indexCount:count,indexType:.uint32,indexBuffer:indices,indexBufferOffset:0)
@@ -184,23 +188,27 @@ final class SkydiveGlass {
     struct Vertex { float4 point, normal; };
     struct Surface { float4 pos [[position]]; float3 n; float3 p; float2 uv; float raised; float radius; };
     vertex Surface rotateGlass(uint id [[vertex_id]], device const Vertex *mesh [[buffer(0)]],
-                               constant float2 &params [[buffer(1)]]) {
+                               constant float4 &params [[buffer(1)]],
+                               constant float3x3 &gesture [[buffer(2)]]) {
         Vertex v = mesh[id];
         float t = params.x;
         float pitch = 0.20*sin(t*0.83+0.3);
         float yaw = 0.30*sin(t*0.67-0.28);
         float3x3 rx(float3(1,0,0),float3(0,cos(pitch),sin(pitch)),float3(0,-sin(pitch),cos(pitch)));
         float3x3 ry(float3(cos(yaw),0,-sin(yaw)),float3(0,1,0),float3(sin(yaw),0,cos(yaw)));
-        float3x3 rotation = ry*rx;
+        float3x3 rotation = gesture*ry*rx;
         float3 p = rotation*v.point.xyz;
         float zoom = 0.899 + 0.014*sin(t*1.2) + params.y*(0.019+0.014*sin(t*3.1));
         float w = 1.0 - p.z*0.135;
         Surface s;
         s.pos = float4(p.x*zoom,-p.y*zoom+0.034*sin(t*1.2),0.5-0.4*p.z,w);
+        // Keep the original 1.13x artwork scale inside the 1.2x canvas during a fling.
+        s.pos.xy *= 1.13 / 1.2;
+        s.pos.xy += float2(params.z,-params.w)*w;
         s.uv = v.point.xy*0.402 + 0.499;
         float3 normal = v.normal.xyz;
         if (v.point.w < 0.5) {
-            float3 dome = normalize(float3(v.point.xy*0.33,1.0));
+            float3 dome = normalize(float3(v.point.xy*0.33,v.point.z < 0 ? -1.0 : 1.0));
             normal = normalize(mix(dome,normal,smoothstep(0.64,0.985,v.normal.w)));
         }
         s.n = rotation*normal;

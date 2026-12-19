@@ -23,6 +23,33 @@ private struct Badge: View {
     }
 }
 
+private struct NotePreview: View {
+    let note: SessionNote
+    var maxLines = 3
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        Text(verbatim:note.text)
+            .font(.subheadline)
+            .lineLimit(textSize.isAccessibilitySize ? 1 : maxLines)
+            .fixedSize(horizontal:false,vertical:true)
+            .privacySensitive()
+    }
+}
+
+private struct NoteBadge: View {
+    let note: SessionNote
+
+    var body: some View {
+        let symbol = note.kind == .help ? "exclamationmark.circle.fill" : "bubble.left.fill"
+        let tint: Color = note.kind == .help ? .orange : .cyan
+        Image(systemName:symbol)
+            .font(.caption2)
+            .foregroundStyle(tint)
+            .accessibilityLabel(note.kind == .help ? "Skydive needs help" : "Skydive reply")
+    }
+}
+
 @main struct SkydiveWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for:SkydiveAttributes.self) { context in
@@ -38,7 +65,7 @@ private struct Badge: View {
                     if let issue = context.state.issue {
                         Text(issue.title).font(.subheadline).foregroundStyle(.secondary)
                     } else if let note = context.state.feedbackNote, note.needsAlert {
-                        Text(verbatim:note.text).font(.subheadline).lineLimit(3).privacySensitive()
+                        NotePreview(note:note)
                     } else {
                         Text(context.state.sharingActive ? "Sharing screen and microphone" : context.state.title)
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -48,23 +75,38 @@ private struct Badge: View {
                 Image(systemName:"chevron.right").foregroundStyle(.secondary)
             }.padding(18)
         } dynamicIsland: { context in
-            DynamicIsland {
+            let hasReply = context.state.feedbackNote?.kind == .reply
+            let previewLines = hasReply && context.state.issue == nil ? 4 : 3
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Badge(size:40,turns:context.state.turns) }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if hasReply {
+                        Link(destination:SkydiveAttributes.replyURL) {
+                            Image(systemName:"chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width:44,height:44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Read full reply")
+                    }
+                }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing:3) {
                         Text("Skydive").font(.headline)
-                        Text(context.state.title).font(.caption).foregroundStyle(.secondary)
+                        if !hasReply {
+                            Text(context.state.title).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment:.leading,spacing:4) {
                         if let issue = context.state.issue {
                             Text(issue.hint).font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(context.state.feedbackNote == nil ? nil : 1)
                         }
                         if case .feedback(let note) = context.state.phase {
-                            Text(verbatim:note.text)
-                                .font(.subheadline).lineLimit(5).privacySensitive()
-                                .fixedSize(horizontal:false,vertical:true)
+                            NotePreview(note:note,maxLines:previewLines)
                                 .frame(maxWidth:.infinity,alignment:.leading)
                         }
                     }
@@ -77,20 +119,7 @@ private struct Badge: View {
                     Image(systemName:"exclamationmark.circle").foregroundStyle(.orange)
                         .accessibilityLabel(context.state.title)
                 } else if let note = context.state.feedbackNote, note.needsAlert {
-                    HStack(spacing:3) {
-                        if note.kind == .done {
-                            Image(systemName:"checkmark.circle.fill")
-                                .font(.caption2).foregroundStyle(Color.green)
-                        } else if note.kind == .help {
-                            Image(systemName:"exclamationmark.circle.fill")
-                                .font(.caption2).foregroundStyle(Color.orange)
-                        }
-                        Text(verbatim:note.islandText)
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .privacySensitive()
-                    }
-                    .accessibilityLabel(note.text)
+                    NoteBadge(note:note)
                 } else if context.state.sharingActive {
                     VoiceBars(levels:context.state.levels)
                 } else if context.state.phase == .ready {
@@ -100,18 +129,12 @@ private struct Badge: View {
                 }
             } minimal: {
                 if let note = context.state.feedbackNote, note.needsAlert {
-                    let symbol = note.kind == .done ? "checkmark.circle.fill"
-                        : (note.kind == .help ? "exclamationmark.circle.fill" : "bubble.left.fill")
-                    let tint: Color = note.kind == .done ? .green
-                        : (note.kind == .help ? .orange : .cyan)
-                    Image(systemName:symbol)
-                        .font(.caption2)
-                        .foregroundStyle(tint)
-                        .accessibilityLabel(note.text)
+                    NoteBadge(note:note)
                 } else {
                     Badge(size:22,turns:context.state.turns)
                 }
             }
+            .widgetURL(hasReply ? SkydiveAttributes.replyURL : nil)
         }
     }
 }

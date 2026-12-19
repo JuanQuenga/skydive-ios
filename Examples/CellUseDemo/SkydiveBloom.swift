@@ -1,5 +1,6 @@
 import MetalKit
 import SwiftUI
+import simd
 
 struct SkydiveBloom: View {
     let size: CGFloat
@@ -16,13 +17,16 @@ struct SkydiveBloom: View {
             } else {
                 GlassView(animated:visible && phase == .active && !reduceMotion,
                           listening:listening, fallback:$fallback)
-                    .frame(width:size*1.13,height:size*1.13)
+                    .frame(width:size*1.2,height:size*1.2)
             }
         }
         .shadow(color:Color(red:0.09,green:0.29,blue:0.68).opacity(0.18),radius:15,y:12)
         .frame(width:size,height:size*1.2)
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+        .accessibilityElement(children:.ignore)
+        .accessibilityLabel("Skydive")
+        .accessibilityAddTraits(.isImage)
+        .accessibilityIdentifier("skydive.orb")
+        .allowsHitTesting(visible && !reduceMotion && !fallback)
     }
 }
 
@@ -49,6 +53,9 @@ private struct GlassView: UIViewRepresentable {
         view.sampleCount = device.supportsTextureSampleCount(4) ? 4 : 1
         let driver = context.coordinator
         view.delegate = driver
+        let pan = UIPanGestureRecognizer(target:driver,action:#selector(Driver.pan(_:)))
+        pan.maximumNumberOfTouches = 1
+        view.addGestureRecognizer(pan)
         driver.setup = Task {
             do {
                 let glass = try await SkydiveGlass.load(device:device,image:image,samples:view.sampleCount)
@@ -65,6 +72,10 @@ private struct GlassView: UIViewRepresentable {
 
     func updateUIView(_ view:MTKView,context:Context) {
         let driver = context.coordinator
+        if !animated && driver.animated {
+            driver.resetMotion()
+            view.preferredFramesPerSecond = 30
+        }
         driver.animated = animated
         driver.listening = listening
         view.isPaused = !animated || driver.glass == nil
@@ -86,6 +97,76 @@ private struct GlassView: UIViewRepresentable {
         private var last: CFTimeInterval?
         private var time: Float = 0
         private var strength: Float = 0
+        private static let identity = simd_quatf(real:1,imag:.zero)
+        private var orientation = Driver.identity
+        private var spin = SIMD2<Float>.zero
+        private var pull = SIMD2<Float>.zero
+        private var previous = SIMD2<Float>.zero
+        private var dragging = false
+        private var released: Float?
+
+        func resetMotion() {
+            orientation = Self.identity
+            spin = .zero
+            pull = .zero
+            dragging = false
+            released = nil
+            last = nil
+        }
+
+        // The mesh uses artwork coordinates, with positive Y pointing down.
+        private func rotate(_ delta: SIMD2<Float>) {
+            let angle = length(delta)
+            guard angle > 0 else { return }
+            let axis = SIMD3(-delta.y, delta.x, 0) / angle
+            orientation = simd_normalize(simd_quatf(angle:angle,axis:axis) * orientation)
+        }
+
+        @objc func pan(_ gesture: UIPanGestureRecognizer) {
+            guard animated, let view = gesture.view as? MTKView, view.bounds.width > 0 else { return }
+            let width = Float(view.bounds.width)
+            let translation = gesture.translation(in:view)
+            let travel = SIMD2(Float(translation.x),Float(translation.y)) / width
+            if gesture.state == .began {
+                view.preferredFramesPerSecond = 60
+                released = nil
+                dragging = true
+                previous = .zero
+                spin = .zero
+            }
+            guard dragging else { return }
+            rotate((travel - previous) * .pi)
+            previous = travel
+            // Clip-space displacement tops out at 2% of the view width.
+            pull = travel * (0.04 / (0.18 + length(travel)))
+            if gesture.state == .ended {
+                let v = gesture.velocity(in:view)
+                let rate = SIMD2(Float(v.x),Float(v.y)) * (.pi / width)
+                spin = rate * (24 / max(24,length(rate)))
+            }
+            if gesture.state == .ended || gesture.state == .cancelled || gesture.state == .failed {
+                dragging = false
+                released = 0
+            }
+        }
+
+        private func advance(_ dt: Float, in view: MTKView) {
+            guard let elapsed = released else { return }
+            released = elapsed + dt
+            if length(spin) > 0.65 {
+                let decay = exp(-2.4 * dt)
+                rotate(spin * ((1 - decay) / 2.4))
+                spin *= decay
+            } else if elapsed > 0.25 {
+                orientation = simd_slerp(orientation,Self.identity,1 - exp(-4 * dt))
+                if length(orientation.imag) < 0.001 {
+                    orientation = Self.identity
+                    pull = .zero
+                    released = nil
+                    view.preferredFramesPerSecond = 30
+                }
+            }
+        }
 
         func mtkView(_ view:MTKView, drawableSizeWillChange size:CGSize) {
             if view.isPaused && glass != nil { view.draw() }
@@ -99,10 +180,13 @@ private struct GlassView: UIViewRepresentable {
             let dt = Float(min(0.05,now-(last ?? now)))
             last = now
             if animated {
+                advance(dt,in:view)
                 strength += ((listening ? 1 : 0) - strength)*dt*4
                 time += dt*(1+strength*0.32)
             }
-            glass.draw(encoder,time:time,listening:strength)
+            let t = released ?? 0
+            let spring = exp(-10 * t) * (cos(15 * t) + (10.0/15) * sin(15 * t))
+            glass.draw(encoder,time:time,listening:strength,orientation:orientation,offset:pull * spring)
             buffer.present(drawable)
             buffer.commit()
         }

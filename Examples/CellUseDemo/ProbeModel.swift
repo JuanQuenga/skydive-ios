@@ -22,7 +22,8 @@ final class ProbeModel {
     private(set) var pairedNow = false
     private(set) var justPairedDevice: DeviceSummary?
     var phoneReady: Bool {
-        canArmControlDemo && latestFrame?.metadata.orientation == .portrait && latestFrame != nil
+        guard canArmControlDemo, let frame = latestFrame else { return false }
+        return frame.glideGeometry != nil
     }
     private(set) var evidence = ProbeEvidence()
     private(set) var devices: [DeviceSummary] = []

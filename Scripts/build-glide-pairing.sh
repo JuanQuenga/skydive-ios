@@ -63,31 +63,6 @@ patch('Vendor/idevice/idevice/src/remote_pairing/responder.rs', [
 ('let pin = format!("{:06}", rand::rng().random_range(0..1_000_000));','let pin = self.pending_code.take().unwrap_or_else(Self::new_code);'),
 ('deliver_pin_before_m2(pin, pin_callback,','deliver_pin_before_m2(pin.to_string(), pin_callback,')])
 patch('Rust/DeviceHubFFI/src/protocol.rs',[
-('    let deadline = tokio::time::sleep(Duration::from_secs(120));\n    tokio::pin!(deadline);\n',''),
-("                _ = &mut deadline => break 'probe Ok(()),\n",""),
-('            tokio::time::sleep(Duration::from_secs(1)).await;\n            Ok::<(), PublicFailure>(())','            tokio::time::sleep(Duration::from_millis(65)).await;\n            Ok::<(), PublicFailure>(())'),
-('                     ControlCommand::ReleaseAllInput)','''                     ControlCommand::HardwareButton(crate::model::HardwareButtonIntent {
-                         button: DhHardwareButton::Home, phase: DhButtonPhase::Tap
-                     }) | ControlCommand::ReleaseAllInput)'''),
-('    let screenshot = stage(\n        SCREENSHOT_TIMEOUT,','''    read_probe_frame(&mut screenshot_client, emitter).await
-}
-
-async fn read_probe_frame(
-    screenshot_client: &mut ScreenCaptureServiceClient<Box<dyn idevice::ReadWrite>>,
-    emitter: &EventEmitter,
-) -> Result<crate::png::PngDimensions, PublicFailure> {
-    let screenshot = stage(
-        SCREENSHOT_TIMEOUT,'''),
-("    let result = 'probe: loop {", """    let mut screen = open_screenshot_service(readiness, adapter, handshake).await?;
-    let result = 'probe: loop {"""),
-('            let dimensions = capture_screenshot(readiness, adapter, handshake, emitter).await?;', '''            // Reuse the service between frames. Reconnect if iOS closes it.
-            let dimensions = match read_probe_frame(&mut screen, emitter).await {
-                Ok(frame) => frame,
-                Err(_) => {
-                    screen = open_screenshot_service(readiness, adapter, handshake).await?;
-                    read_probe_frame(&mut screen, emitter).await?
-                }
-            };'''),
 ('    emitter.listener_ready(port)?;', '''    emitter.listener_ready(port)?;
     let code = PairableHost::<RpPairingSocket<TcpStream>>::new_code();
     emitter.pairing_code(code.to_string())?;'''),

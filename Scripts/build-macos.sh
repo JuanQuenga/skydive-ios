@@ -16,6 +16,7 @@ python3 Scripts/bootstrap.py
 export RUSTUP_TOOLCHAIN=1.95.0
 rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 rustup target add --toolchain "$RUSTUP_TOOLCHAIN" aarch64-apple-ios aarch64-apple-ios-sim
+cargo build --release --locked --manifest-path Vendor/EMProxy/Cargo.toml --target aarch64-apple-ios
 bash Scripts/build-glide-pairing.sh
 xcodegen generate --spec project.yml
 xcodebuild -resolvePackageDependencies -project CellUseDemo.xcodeproj -scheme CellUseDemo
@@ -26,6 +27,13 @@ xcodebuild -project CellUseDemo.xcodeproj -scheme CellUseDemo \
   -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
 echo 'Unsigned device app: .build/DerivedData/Build/Products/Debug-iphoneos/CellUseDemo.app'
 python3 Scripts/package-unsigned.py
+python3 - <<'PY'
+from zipfile import ZipFile
+with ZipFile(".build/cell-use-demo-unsigned.ipa") as z:
+    assert not any("GlideTunnel.appex" in p for p in z.namelist())
+    print("External VPN package check passed")
+PY
+bash Scripts/test-reconnect.sh
 echo 'For installation, open CellUseDemo.xcodeproj and select your signing team and connected iPhone.'
 # Run integration tests after packaging so a failed host-only diagnostic can be
 # investigated on the phone. Failure still fails this script and the CI job.

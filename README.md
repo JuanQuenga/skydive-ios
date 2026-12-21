@@ -1,3 +1,11 @@
+# SkyDive • WireGuard experiment
+
+This branch supersedes the embedded VPN instructions below. Use Settings → Phone control → Export SkyDive.conf. Save locally, import into WireGuard, delete the exported copy and enable the tunnel. Return to SkyDive for setup. Keep all other VPNs and EMProxy instances off. Stop phone control and turn off WireGuard when finished. Re-export after any Keychain reset. Device preparation, signing and Skydive access remain separate. No physical device verification yet.
+
+This build combines the upstream project with a modified SideStore/em_proxy (6e117e140ca7cff4ff106bdefa18147552a0e592, Jackson Coxson). See Vendor/EMProxy for the modified source, lockfile and AGPL-3.0 terms. The combined work is offered under AGPL-3.0, with original component notices retained. Source and build scripts: https://github.com/dhavlthakkar1991-ux/skydive-ios/tree/experimental/wireguard . Device-only build. No shared WireGuard keys. Only the 10.7.0.1/32 route is requested. Use a non-sensitive test device.
+
+## Upstream documentation for main
+
 <div align="center">
   <img src="Docs/Brand/skydive.webp" width="100%" alt="Skydive for iOS — Control your iPhone by voice">
   <br><br>

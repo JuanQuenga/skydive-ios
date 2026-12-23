@@ -1,3 +1,4 @@
+import SkydiveLocalization
 import UIKit
 
 @MainActor final class PairedLauncher {
@@ -15,7 +16,7 @@ import UIKit
         pickupMs = nil
         serviceMs = nil
         try Task.checkCancellation()
-        guard valid() else { throw GlideError("Launch cancelled.") }
+        guard valid() else { throw GlideError(String(localized: "Launch cancelled.", bundle: .skydive, locale: .skydive)) }
         guard let target = app.pairedTarget else {
             guard UIApplication.shared.applicationState == .active else { return (false,.launchExpired) }
             return (await UIApplication.shared.open(QuickLaunch.routineURL,options:[:]),.alarmShortcut)
@@ -47,6 +48,6 @@ import UIKit
             default: return (false,.launchExpired)
             }
         }
-        throw GlideError("Launch cancelled.")
+        throw GlideError(String(localized: "Launch cancelled.", bundle: .skydive, locale: .skydive))
     }
 }

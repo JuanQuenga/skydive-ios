@@ -17,6 +17,7 @@ tunnel that developers can embed in their own apps.
   capture, input and the host app's background tasks.
 - [Embedded tunnel](embedded-tunnel.md): include the connection in your app using
   `CellUseTunnel` and a packet-tunnel extension.
+- [WireGuard option](wireguard.md): build Skydive with a free Apple account.
 - [Extension template](../Templates/EmbeddedTunnel): provider class, Info.plist
   and signing entitlements.
 - [Host example](../Examples/EmbeddedTunnelHost): buildable app and extension.

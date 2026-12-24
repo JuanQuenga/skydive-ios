@@ -15,6 +15,9 @@ struct PhoneSetup: View {
     @State private var openSettings = false
     @State private var retryPair = false
     @State private var tools = false
+    #if EXTERNAL_TUNNEL
+    @State private var tunnelFile: URL?
+    #endif
 
     enum Stage {
         case welcome, starting, pair, pairing, choose, finding, ready, failed
@@ -118,6 +121,9 @@ struct PhoneSetup: View {
         }
         .interactiveDismissDisabled(busy)
         .onAppear {
+            #if EXTERNAL_TUNNEL
+            tunnelFile = try? model.localConnection.exportConfiguration()
+            #endif
             if model.phoneReady { stage = .ready }
             else if model.localConnection.status == .connected && model.initialized && !model.hasSession {
                 if model.devices.isEmpty { stage = .pair }
@@ -144,8 +150,15 @@ struct PhoneSetup: View {
         case .welcome, .starting:
             VStack(spacing:18) {
                 item("network","Local network","Tap Allow so Skydive can find this iPhone.")
+                #if EXTERNAL_TUNNEL
+                item("shield","WireGuard","Install WireGuard from the App Store. Tap Export to WireGuard below, add the tunnel, turn it on, then come back. This replaces any other active VPN. Your regular internet traffic stays outside it.")
+                #else
                 item("shield","VPN configuration","Tap Allow to connect Skydive to this phone. This can replace another active VPN. Your regular internet traffic stays outside Skydive.")
+                #endif
             }.card()
+            #if EXTERNAL_TUNNEL
+            exportButton
+            #endif
         case .pair, .pairing:
             if let code = model.pairingCode, stage == .pairing {
                 Text(code).font(.system(size:40,weight:.bold,design:.monospaced))
@@ -177,9 +190,21 @@ struct PhoneSetup: View {
                 item("checkmark.circle.fill","Screen connected","Skydive can see this iPhone locally.")
                 item("hand.tap.fill","Touch controls ready","Return to Skydive during a live session to stop it.")
             }.card()
+        #if EXTERNAL_TUNNEL
+        case .failed: exportButton
+        #endif
         default: EmptyView()
         }
     }
+
+    #if EXTERNAL_TUNNEL
+    @ViewBuilder private var exportButton: some View {
+        if let tunnelFile {
+            ShareLink(item:tunnelFile) { Label("Export to WireGuard",systemImage:"square.and.arrow.up") }
+                .buttonStyle(.bordered)
+        }
+    }
+    #endif
 
     private func item(_ icon:String,_ name:String,_ body:String) -> some View {
         HStack(alignment:.top,spacing:12) {
@@ -226,7 +251,11 @@ struct PhoneSetup: View {
             guard !Task.isCancelled else { return }
             do { try await model.localConnection.connect(displayName:"Skydive") }
             catch {
+                #if EXTERNAL_TUNNEL
+                if !Task.isCancelled { fail("Turn on the Skydive tunnel in WireGuard, then come back. If you haven’t added it yet, use Export to WireGuard first.") }
+                #else
                 if !Task.isCancelled { fail("Allow Skydive to add a VPN configuration. If another VPN is active, pause it first.") }
+                #endif
                 return
             }
             guard !Task.isCancelled else { return }

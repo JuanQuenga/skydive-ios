@@ -1,0 +1,11 @@
+[package]
+name = "wireguard-interop"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+base64 = "=0.13.1"
+boringtun = { version = "=0.6.0", default-features = false }
+
+[workspace]

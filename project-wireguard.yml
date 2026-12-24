@@ -1,0 +1,37 @@
+# Skydive without the embedded packet tunnel, for signing with a free Apple account.
+# See Docs/wireguard.md. Keep the dependencies in step with project.yml.
+name: SkydiveWireGuard
+include: project.yml
+targets:
+  CellUseDemo:
+    dependencies:REPLACE:
+      - target: DeviceHubLive
+        embed: false
+      - framework: .build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
+        embed: false
+      - package: CellUseNative
+        product: PhoneProbeCore
+      - package: CellUseNative
+        product: CellUseRuntime
+      - package: CellUse
+      - package: CellUse
+        product: CellUseTunnel
+      - target: SkydiveActivity
+        embed: true
+      - package: WebRTC
+      - package: DeviceHubKit
+        product: DeviceHubMedia
+      - package: DeviceHubKit
+        product: DeviceHubCore
+      - package: DeviceHubKit
+        product: DeviceHubClient
+      - package: DeviceHubKit
+        product: DeviceHubDiagnostics
+      - package: DeviceHubKit
+        product: DeviceHubPersistence
+      - package: DeviceHubKit
+        product: DeviceHubTransport
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ""
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) EXTERNAL_TUNNEL

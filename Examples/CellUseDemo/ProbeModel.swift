@@ -16,8 +16,12 @@ import Vision
 
 @MainActor @Observable
 final class ProbeModel {
+    #if EXTERNAL_TUNNEL
+    @ObservationIgnored let localConnection = ExternalTunnelController()
+    #else
     @ObservationIgnored let localConnection = CellUseTunnelController(
         providerBundleIdentifier: (Bundle.main.bundleIdentifier ?? "com.example.skydive") + ".tunnel")
+    #endif
     private(set) var advertising = false
     private(set) var pairedNow = false
     private(set) var justPairedDevice: DeviceSummary?

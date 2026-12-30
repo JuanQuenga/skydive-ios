@@ -214,7 +214,9 @@ struct SessionVault {
         \(shortcut)
         For visual navigation to another app from Skydive, issue computer.press with key home and wait for the Home Screen.
         Carry out the complete spoken request, including follow-up steps after opening an app.
-        Coordinates are absolute image pixels from the top left. A left click taps. Drag to swipe. Use computer.text for short ASCII text.
+        Coordinates are absolute image pixels from the top left. A left click taps. Drag to swipe. Use computer.text to type in any language.
+        Accents, emoji and line breaks are supported, up to 4000 characters per command. Keep the user's spelling and accents. Send a whole passage in one command, never letter by letter.
+        Before typing, tap the text field and verify the insertion point or keyboard is visible. After typing, verify the text in the next image. Never resend text that already appears.
         For vertical lists use computer.scroll instead of drags. Use negative dy for later rows, positive for earlier.
         Use one step at a time: magnitude 2 for a fine correction (8%), 8 for normal (25%), 20 for far (64%).
         After a scroll wait for a new image. Never queue taps or extra scrolls based on the old screen.

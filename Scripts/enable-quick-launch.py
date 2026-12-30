@@ -11,11 +11,18 @@ insert = """    let mut screen = open_screenshot_service(readiness, adapter, han
     // pinned across screenshots and drop it with the input loop on disconnect.
     let launches = quick_launch::serve(adapter.clone(), handshake.clone());
     tokio::pin!(launches);
+    let pastes = paste_text::serve(adapter.clone(), handshake.clone());
+    tokio::pin!(pastes);
     let result = 'probe: loop {"""
 select = "                _ = cancellation.changed() => break 'probe Ok(()),"
 if text.count(anchor) != 1 or text.count(select) != 1:
     raise SystemExit('Unexpected screenshot loop')
 text = text.replace(anchor, insert).replace(select, select + """
-                _ = &mut launches => unreachable!("launch worker never completes"),""")
-(src / 'quick_launch.rs').write_bytes((Path(__file__).resolve().parents[1] / 'Patches/quick-launch.rs').read_bytes())
-protocol.write_text(text + '\ninclude!("quick_launch.rs");\n')
+                _ = &mut launches => unreachable!("launch worker never completes"),
+                _ = &mut pastes => unreachable!("paste worker never completes"),""")
+patches = Path(__file__).resolve().parents[1] / 'Patches'
+for name in ['quick-launch', 'paste-text']:
+    target = name.replace('-', '_') + '.rs'
+    (src / target).write_bytes((patches / (name + '.rs')).read_bytes())
+    text += f'\ninclude!("{target}");\n'
+protocol.write_text(text)

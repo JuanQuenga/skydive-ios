@@ -946,6 +946,17 @@ private final class Events: NSObject, RTCDataChannelDelegate {
                     shareAfter = lastAction.addingTimeInterval(0.35)
                     frameTime = .distantPast
                     cursor = GlideCursor(width:cursor.width,height:cursor.height)
+                } else if skydive_paste_available(), let text = GlideCursor.pastedText(body) {
+                    issue = checking ? .safetyCheck : .inputUnavailable
+                    guard !checking, !touching, let device, frameTime > lastAction else { throw GlideError("Input unavailable.") }
+                    issue = .deliveryFailed
+                    try await TextPaster.paste(text,into:device) {
+                        transition == current && streaming && !checking && leftApp && model.backgrounded && model.inputReady &&
+                        model.session?.id == device.id && Date().timeIntervalSince(frameTime) < 1.5 &&
+                        model.latestFrame.map(valid) == true
+                    }
+                    try Task.checkCancellation()
+                    inputs += 1; lastAction = Date()
                 } else if let action = try cursor.decode(body) {
                     issue = checking ? .safetyCheck : .inputUnavailable
                     guard !checking, let device, frameTime > lastAction else { throw GlideError("Input unavailable.") }

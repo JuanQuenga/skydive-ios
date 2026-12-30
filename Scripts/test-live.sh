@@ -105,6 +105,19 @@ precondition(decoded == long)
 print("Three scroll increments, direction, reply isolation, limits and encoding passed")
 rejected(["type":"computer.click","x":900.0,"y":750.0])
 rejected(["type":"computer.text","text":"hello\n"])
+func pasted(_ text:String) -> String? { GlideCursor.pastedText(["type":"computer.text","text":text]) }
+for text in ["hello","Été à Noël, ça œuvre.","Ligne 1\nLigne 2","مرحبا","👨‍👩‍👧 🎄",String(repeating:"a",count:33),String(repeating:"é",count:GlideCursor.pasteLimit)] {
+    precondition(pasted(text) == text)
+}
+precondition(pasted("a\r\nb") == "a\nb")
+for text in ["","[[skydive:clock]]","[[skydive:é]]","a\u{1B}b","a\u{0}é",String(repeating:"é",count:GlideCursor.pasteLimit+1)] {
+    precondition(pasted(text) == nil)
+}
+precondition(GlideCursor.pastedText(["type":"computer.text","text":"é","modifiers":["cmd"]]) == nil)
+precondition(GlideCursor.pastedText(["type":"computer.press","text":"é"]) == nil)
+precondition(GlideCursor.pastedText(["type":"computer.press","character":"é"]) == "é")
+precondition(GlideCursor.pastedText(["type":"computer.press","character":"\n"]) == nil)
+precondition(GlideCursor.pastedText(["type":"computer.press","key":"home"]) == nil)
 rejected(["type":"computer.confirm"])
 rejected(["type":"computer.press","key":"return"])
 rejected(["type":"computer.click","button":"right"])

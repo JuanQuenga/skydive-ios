@@ -88,6 +88,7 @@ For a fixed alarm routine, create a shortcut called **Skydive Alarms** in Apple 
 
 - **Your controls** · Use **Settings → Ask before sharing next time** to restore the confirmation. Sign out in Settings to remove the saved ChatGPT session.
 - **Your data** · The local report records timings, command categories and outcomes. It excludes screenshots, audio, transcripts, typed text and coordinates. Skydive keeps the latest 20 reports on this iPhone, including start dates and build numbers. Use **Settings → Usage & history → Delete history** to clear them.
+- **Typed text** · Skydive types by pasting, so accents, other scripts and long passages work with any selected keyboard. Each entry replaces your clipboard and stays there until you copy something else. Skydive never reads what was there before.
 - **Your usage** · **Settings → Usage & history** shows available account limits and estimates the change during a session. Rounding, delayed updates and other activity can affect the estimate.
 - **Your safety** · A delivered tap can still hit the wrong target. Supervise actions, silence sensitive notifications and pause before opening private screens. Avoid purchases, passwords and destructive actions.
 

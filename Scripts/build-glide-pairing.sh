@@ -63,6 +63,41 @@ patch('Vendor/idevice/idevice/src/remote_pairing/responder.rs', [
 ('let pin = format!("{:06}", rand::rng().random_range(0..1_000_000));','let pin = self.pending_code.take().unwrap_or_else(Self::new_code);'),
 ('deliver_pin_before_m2(pin, pin_callback,','deliver_pin_before_m2(pin.to_string(), pin_callback,')])
 patch('Rust/DeviceHubFFI/src/protocol.rs',[
+# iOS reads a combined report in usage order, so the key lands before Shift or
+# Command. Hold modifiers in their own report around the key, like a real keyboard.
+('''            sink.replace(keyboard_usages(&next)?)
+                .await
+                .map_err(|error| classify_hid_error(error, "keyboard_input"))?;
+            cleanup.pressed_keys = next;
+            tokio::time::sleep(INPUT_TAP_HOLD).await;
+            sink.replace(''','''            let pressed = keyboard_usages(&next)?;
+            // Record the chord first so a failed or cancelled tap is released.
+            cleanup.pressed_keys = next;
+            let mut held = pressed.clone();
+            held.retain(|key| u16::from(key.raw()) != usage);
+            if modifiers != 0 {
+                sink.replace(held.clone())
+                    .await
+                    .map_err(|error| classify_hid_error(error, "keyboard_input"))?;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            sink.replace(pressed)
+                .await
+                .map_err(|error| classify_hid_error(error, "keyboard_input"))?;
+            tokio::time::sleep(INPUT_TAP_HOLD).await;
+            if modifiers != 0 {
+                sink.replace(held)
+                    .await
+                    .map_err(|error| classify_hid_error(error, "keyboard_input"))?;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            sink.replace('''),
+('            vec![vec![0x04, 0x05, 0xE0, 0xE1], vec![0x05, 0xE1]]','''            vec![vec![0x05, 0xE0, 0xE1], vec![0x04, 0x05, 0xE0, 0xE1],
+                 vec![0x05, 0xE0, 0xE1], vec![0x05, 0xE1]]'''),
+('''        let mut failed_keyboard = MockKeyboardStateSink {
+            fail_at: Some(2),''','''        let mut failed_keyboard = MockKeyboardStateSink {
+            fail_at: Some(4),'''),
+('            vec![vec![0x04, 0xE0, 0xE7], Vec::new()]','''            vec![vec![0xE0, 0xE7], vec![0x04, 0xE0, 0xE7], vec![0xE0, 0xE7], Vec::new()]'''),
 ('    let deadline = tokio::time::sleep(Duration::from_secs(120));\n    tokio::pin!(deadline);\n',''),
 ("                _ = &mut deadline => break 'probe Ok(()),\n",""),
 ('            tokio::time::sleep(Duration::from_secs(1)).await;\n            Ok::<(), PublicFailure>(())','            tokio::time::sleep(Duration::from_millis(65)).await;\n            Ok::<(), PublicFailure>(())'),

@@ -85,6 +85,22 @@ struct GlideCursor {
         return action
     }
 
+    static let pasteLimit = 4000
+
+    /// Text to paste. Hardware keys follow the selected keyboard, so on a French
+    /// or Arabic one they would enter different characters.
+    static func pastedText(_ command: [String:Any]) -> String? {
+        let key = command["type"] as? String == "computer.press"
+        guard key || command["type"] as? String == "computer.text", !QuickLaunch.reserved(command),
+              (command["modifiers"] as? [Any] ?? []).isEmpty,
+              let raw = command[key ? "character" : "text"] as? String, !key || (raw.count == 1 && raw != "\n") else { return nil }
+        let text = raw.replacingOccurrences(of:"\r\n",with:"\n")
+        guard (1...pasteLimit).contains(text.count),
+              text.unicodeScalars.allSatisfy({ $0 == "\n" || $0 == "\t" || $0.properties.generalCategory != .control })
+        else { return nil }
+        return text
+    }
+
     mutating func decode(_ command: [String:Any]) throws -> PhoneAction? {
         let invalid = GlideError("Unsupported control request")
         func axis(_ value: Any?, _ previous: Double?, _ limit: Int) throws -> Double? {
